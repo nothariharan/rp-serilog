@@ -178,19 +178,16 @@ sealed class BatchingSink : ILogEventSink, IDisposable, ISetLoggingFailureListen
         // doesn't make sense to pick an arbitrary limit - a future version might add a new option to control this.
         try
         {
-            while (_queue.Reader.TryPeek(out _))
+            while (_currentBatch.Count < _batchSizeLimit &&
+                   _queue.Reader.TryRead(out var next))
             {
-                while (_currentBatch.Count < _batchSizeLimit &&
-                       _queue.Reader.TryRead(out var next))
-                {
-                    _currentBatch.Enqueue(next);
-                }
+                _currentBatch.Enqueue(next);
+            }
 
-                if (_currentBatch.Count != 0)
-                {
-                    await EmitCurrentBatchAsync().ConfigureAwait(false);
-                    _currentBatch.Clear();
-                }
+            if (_currentBatch.Count != 0)
+            {
+                await EmitCurrentBatchAsync().ConfigureAwait(false);
+                _currentBatch.Clear();
             }
         }
         catch (Exception ex)
